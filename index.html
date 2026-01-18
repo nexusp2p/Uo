@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>EAGLE-EYE COMMAND</title>
+    <script src="https://js.paystack.co/v1/inline.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        :root { --neon: #00ffcc; --bg: #010409; --panel: #0d1117; --danger: #f85149; }
+        * { box-sizing: border-box; font-family: 'Courier New', monospace; margin: 0; padding: 0; }
+        body { background: var(--bg); color: #c9d1d9; overflow-x: hidden; padding-bottom: 80px; }
+        .glass { background: var(--panel); border: 1px solid #30363d; padding: 20px; border-radius: 12px; margin: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
+        input, select { width: 100%; padding: 15px; margin: 10px 0; background: #000; border: 1px solid #30363d; color: var(--neon); border-radius: 8px; outline: none; }
+        .btn-main { background: var(--neon); color: #000; padding: 18px; width: 100%; border: none; border-radius: 8px; font-weight: 900; cursor: pointer; text-transform: uppercase; letter-spacing: 2px; }
+        
+        #radar-ui { display:none; position:fixed; inset:0; background:radial-gradient(circle, #0d1117 0%, #010409 100%); z-index:99999; flex-direction:column; align-items:center; justify-content:center; }
+        .radar-box { position: relative; width: 260px; height: 260px; border: 2px solid #004433; border-radius: 50%; overflow: hidden; }
+        .globe { position: absolute; inset: 40px; border: 1px solid #004433; border-radius: 50%; background: url('https://upload.wikimedia.org/wikipedia/commons/thumb/e/ec/World_map_blank_without_borders.svg/1000px-World_map_blank_without_borders.svg.png'); background-size: cover; opacity: 0.2; animation: rotG 40s linear infinite; }
+        .sweep { position: absolute; width: 100%; height: 100%; background: conic-gradient(from 0deg, transparent 50%, rgba(0,255,204,0.5) 100%); animation: sweep 3s linear infinite; }
+        @keyframes sweep { from {transform: rotate(0deg)} to {transform: rotate(360deg)} }
+        @keyframes rotG { from {background-position: 0 0;} to {background-position: 1000px 0;} }
+
+        .nav { position: fixed; bottom: 0; width: 100%; background: #000; display: flex; justify-content: space-around; padding: 15px 0; border-top: 1px solid #333; z-index: 10000; }
+        .nav-item { color: #8b949e; font-size: 10px; font-weight: bold; cursor: pointer; text-align: center; }
+        .nav-item.active { color: var(--neon); }
+        #toast { visibility: hidden; min-width: 250px; background: var(--neon); color: #000; padding: 16px; border-radius: 10px; position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); z-index: 100000; text-align: center; font-weight: bold; }
+        #toast.show { visibility: visible; }
+    </style>
+</head>
+<body onload="checkSession()">
+
+<div id="toast">NODE SECURED</div>
+
+<div id="radar-ui">
+    <div style="color:var(--neon); margin-bottom:15px; font-weight:bold; letter-spacing:4px;">SATELLITE INTERCEPTION</div>
+    <div class="radar-box"><div class="globe"></div><div class="sweep"></div></div>
+    <div id="term-log" style="font-size:10px; margin-top:20px; color:var(--neon); text-align:center; width:80%;"></div>
+</div>
+
+<div id="ui-login" style="height:100vh; display:flex; flex-direction:column; justify-content:center; padding:20px; text-align:center;">
+    <h1 onclick="admTrig()" style="color:var(--neon); font-size:40px; letter-spacing:10px; cursor:pointer; margin-bottom:5px;">EAGLE-EYE</h1>
+    <p style="font-size:10px; letter-spacing:4px; color:#58a6ff; margin-bottom:30px;">GLOBAL RECOVERY TERMINAL</p>
+    <div class="glass">
+        <input type="tel" id="uid" placeholder="AGENT PHONE NUMBER...">
+        <div style="font-size:10px; color:#8b949e; margin:10px 0; background:#000; padding:10px; border-radius:5px; height:60px; overflow-y:auto; text-align:left;">
+            Eagle-Eye is a GPS forensic tool. Accessing location ensures high-accuracy device recovery.
+        </div>
+        <label style="font-size:10px;"><input type="checkbox" id="tc"> I ACCEPT ALL TERMS</label>
+        <button class="btn-main" onclick="login(false)" style="margin-top:20px;">ESTABLISH LINK</button>
+    </div>
+</div>
+
+<div id="ui-app" style="display:none;">
+    <div class="glass" style="background:var(--neon); color:#000; border-radius:0 0 15px 15px; margin-top:0;">
+        <marquee id="broad" style="font-weight:bold; font-size:11px;"></marquee>
+        <div style="margin-top:10px;">BALANCE: <span id="cur-sym">₦</span><span id="bal" style="font-size:32px; font-weight:bold;">0.00</span></div>
+        <div id="nid-display" style="font-size:9px; font-weight:bold; opacity:0.6;"></div>
+    </div>
+
+    <div id="t-rec" class="tab-content">
+        <h4>[ RECOVERY CONSOLE ]</h4>
+        <div class="glass">
+            <input id="imei" placeholder="TARGET IMEI/SERIAL">
+            <p style="font-size:9px; color:#8b949e; text-align:center; margin-top:10px;">SYSTEM WILL AUTOMATICALLY TRIANGULATE VIA ORBITAL HANDSHAKE.</p>
+            <button class="btn-main" id="trace-btn" onclick="runTrace()">EXECUTE SEARCH</button>
+        </div>
+    </div>
+
+    <div id="t-wal" class="tab-content" style="display:none;">
+        <h4>[ WALLET SETTINGS ]</h4>
+        <div class="glass">
+            <select id="switch-curr" onchange="updateCurrency()">
+                <option value="NGN">NAIRA (₦)</option>
+                <option value="USD">DOLLAR ($)</option>
+            </select>
+            <input id="p-amt" type="number" placeholder="NGN AMOUNT">
+            <button class="btn-main" onclick="pPay()">PAYSTACK AUTO</button>
+        </div>
+    </div>
+</div>
+
+<div id="ui-admin" style="display:none; padding:10px;">
+    <h2 style="color:var(--danger); text-align:center;">COMMAND CENTER</h2>
+    <div class="glass" id="pb"></div>
+    <button class="btn-main" onclick="lo()" style="background:#333;">EXIT</button>
+</div>
+
+<div id="m-prompt" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.98); z-index:99999; align-items:center; justify-content:center;">
+    <div class="glass" style="width:85%;">
+        <input type="email" id="adm-e" placeholder="EMAIL"><input type="password" id="adm-p" placeholder="KEY">
+        <button class="btn-main" onclick="authAdmin()">LINK ROOT</button>
+    </div>
+</div>
+
+<div class="nav" id="nav-bar" style="display:none;">
+    <div class="nav-item active" onclick="nv('rec', this)">SCAN</div>
+    <div class="nav-item" onclick="nv('wal', this)">WALLET</div>
+    <div class="nav-item" onclick="lo()">EXIT</div>
+</div>
+
+<script>
+    let GAS = "https://script.google.com/macros/s/AKfycbwpDnHuofQqUtR284DR1uvs7NnyZdFtFN_BvpYn4soK0CkLl0eB-vzipNISzuQRMvI-Ag/exec"; 
+    let PK = ""; let UID = ""; let config = {}; let activeFee = 0; let clks = 0;
+
+    function toast(m){ let x=document.getElementById("toast"); x.innerText=m; x.className="show"; setTimeout(()=>x.className="",3000); }
+    function admTrig(){ clks++; if(clks>=6){ document.getElementById('m-prompt').style.display='flex'; clks=0; } }
+
+    async function login(bypass=false){
+        UID = document.getElementById('uid').value || localStorage.getItem('e_uid');
+        if(!UID) return;
+        const r = await fetch(`${GAS}?action=login&phone=${encodeURIComponent(UID)}`).then(r=>r.json());
+        config = r.config; PK = r.ps;
+        localStorage.setItem('e_uid', UID);
+        document.getElementById('ui-login').style.display='none';
+        document.getElementById('ui-app').style.display='block';
+        document.getElementById('nav-bar').style.display='flex';
+        document.getElementById('bal').innerText = r.bal.toFixed(2);
+        applyCurrencyUI(r.curr);
+        document.getElementById('broad').innerText = r.config.Broadcast;
+    }
+
+    function applyCurrencyUI(curr){
+        let sym = (curr === "USD") ? "$" : "₦";
+        activeFee = (curr === "USD") ? config.Fee_USD : config.Fee_NGN;
+        document.getElementById('cur-sym').innerText = sym;
+        document.getElementById('trace-btn').innerText = `EXECUTE SEARCH (${sym}${activeFee})`;
+    }
+
+    async function runTrace(){
+        const im = document.getElementById('imei').value; if(!im) return toast("IMEI REQUIRED");
+        let bal = parseFloat(document.getElementById('bal').innerText);
+        if(bal < activeFee) return toast("INSUFFICIENT FUNDS");
+
+        document.getElementById('radar-ui').style.display='flex';
+        const log = document.getElementById('term-log');
+        log.innerHTML = "<div>> UPLINKING TO SATELLITE...</div>";
+
+        // ENHANCED GEOLOCATION: With 10-second timeout to prevent freeze
+        if (!navigator.geolocation) {
+            document.getElementById('radar-ui').style.display='none';
+            return toast("GEO NOT SUPPORTED");
+        }
+
+        const geoOptions = { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 };
+
+        navigator.geolocation.getCurrentPosition(async (pos) => {
+            log.innerHTML += "<div>> COORDINATES LOCKED...</div>";
+            const q = `&phone=${UID}&imei=${im}&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`;
+            const res = await fetch(`${GAS}?action=direct_trace`+q).then(r=>r.json());
+            
+            if(res.status==="SUCCESS"){
+                log.innerHTML += "<div>> RESOLVING PHYSICAL ADDRESS...</div>";
+                document.getElementById('bal').innerText = res.new_bal.toFixed(2);
+                setTimeout(() => finishTrace(res), 3000);
+            } else {
+                toast(res.status);
+                document.getElementById('radar-ui').style.display='none';
+            }
+        }, (err) => {
+            document.getElementById('radar-ui').style.display='none';
+            toast("ERROR: ENABLE GPS / ALLOW ACCESS");
+        }, geoOptions);
+    }
+
+    function finishTrace(res){
+        const { jsPDF } = window.jspdf; const doc = new jsPDF();
+        doc.text("FORENSIC DOSSIER", 105, 20, {align:"center"});
+        doc.text("IMEI: " + res.imei, 20, 40);
+        doc.text("LOCATION: " + res.address, 20, 50, {maxWidth:170});
+        doc.save(`REPORT_${res.imei}.pdf`);
+        document.getElementById('radar-ui').style.display='none';
+        toast("DOSSIER DOWNLOADED");
+    }
+
+    // Helper functions
+    function nv(t,e){ document.querySelectorAll('.tab-content').forEach(c=>c.style.display='none'); document.getElementById('t-'+t).style.display='block'; document.querySelectorAll('.nav-item').forEach(i=>i.classList.remove('active')); e.classList.add('active'); }
+    function checkSession(){ if(localStorage.getItem('e_uid')) login(true); }
+    function lo(){ localStorage.clear(); location.reload(); }
+</script>
+</body>
+</html>
